@@ -284,6 +284,10 @@ html, body { margin: 0; background: var(--color-bg); }
 .tv-links li b.bad { color: var(--tv-bad); } .tv-links li b.warn { color: var(--tv-warn); } .tv-links li b.ok { color: var(--tv-ok); }
 /* แผนผังแบบรายการ (จอแคบ) */
 .tv-map-list { display: none; flex-direction: column; gap: 10px; }
+.tv-map.v-list .tv-map-wrap, .tv-map.v-list .tv-map-key { display: none; }
+.tv-map.v-list .tv-map-list { display: flex; }
+.tv-map-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.tv-map-bar .tv-seg button { padding: 6px 14px; font-size: 14.5px; }
 .tv-ml-row { border-radius: 10px; background: var(--color-panel); border: 1.5px solid var(--color-border-line); border-left-width: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; }
 .tv-ml-row.g { border-left-color: var(--m-g); } .tv-ml-row.a { border-left-color: var(--m-a); } .tv-ml-row.r { border-left-color: var(--m-r); }
 .tv-ml-row .m { font-size: 13px; color: var(--color-fg-muted); font-weight: 500; }
@@ -319,8 +323,13 @@ html, body { margin: 0; background: var(--color-bg); }
   .tv-duo { grid-template-columns: 1fr; }
   .tv-defs dl { grid-template-columns: 1fr; }
   .tv-map { padding: 12px; }
-  .tv-map-wrap, .tv-map-key { display: none; }
-  .tv-map-list { display: flex; }
+  /* แผนผังแบบย่อ: ฝั่ง Y1 แสดงเฉพาะรหัส */
+  .tv-map-wrap { grid-template-columns: minmax(0, 1fr) 44px 88px; align-items: stretch; }
+  .tv-map-wrap .tv-map-col + div + .tv-map-col { justify-content: space-between; padding-bottom: 8px; }
+  .tv-map-wrap .tv-mbox { font-size: 13.5px; padding: 8px 9px; }
+  .tv-map-wrap .tv-map-col + div + .tv-map-col .tv-mbox .nm, .tv-map-wrap .tv-map-col + div + .tv-map-col .tv-mbox .m, .tv-map-wrap .tv-map-col + div + .tv-map-col .tv-mbox .par { display: none; }
+  .tv-map-wrap .tv-map-col + div + .tv-map-col .tv-mbox { align-items: center; text-align: center; padding: 10px 4px; }
+  .tv-map-key { font-size: 12.5px; }
   .tv-ind { padding: 14px; }
   .tv-score .tv-tot { font-size: 28px; }
   .tv-tab { font-size: 15.5px; padding: 10px 10px; }
@@ -920,7 +929,14 @@ html, body { margin: 0; background: var(--color-bg); }
     const done = M.rows.filter((r) => r.state !== 'u');
 
     const box = mk(h('div', 'tv-map'), 'maps', 'model_json', 'y2', g.code); box.id = 'map-' + g.code;
-    box.append(add(h('div', 'tv-ct-sum'), h('h3', '', 'แผนผังเส้นเชื่อม: เรื่องของ Y2 กับ Y1'), span(mr.status, 'maps', 'status', 'y2', g.code, 'tv-chip')));
+    const view = () => window.__tvMapView || 'line';
+    box.classList.add('v-' + view());
+    const vt = h('div', 'tv-seg'); vt.setAttribute('role', 'group'); vt.setAttribute('aria-label', 'รูปแบบแผนผัง');
+    [['line', 'เส้น'], ['list', 'รายการ']].forEach(([k, t]) => { const b = h('button', '', t); b.type = 'button'; b.setAttribute('data-view', k); b.setAttribute('aria-pressed', String(view() === k));
+      b.addEventListener('click', () => { window.__tvMapView = k;
+        document.querySelectorAll('.tv-map').forEach((m) => { m.classList.toggle('v-line', k === 'line'); m.classList.toggle('v-list', k === 'list'); m.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.getAttribute('data-view') === k))); }); });
+      vt.append(b); });
+    box.append(add(h('div', 'tv-map-bar'), add(h('div', 'tv-ct-sum'), h('h3', '', 'แผนผังเส้นเชื่อม: เรื่องของ Y2 กับ Y1'), span(mr.status, 'maps', 'status', 'y2', g.code, 'tv-chip')), vt));
     const qs = h('div', 'tv-map-qs'); qs.setAttribute('role', 'group'); qs.setAttribute('aria-label', 'คำถามของ ' + g.code);
     MAPQ.forEach(([k, t]) => { const b = h('button', '', t); b.type = 'button'; b.setAttribute('data-q', k); b.addEventListener('click', () => { sel.m = k; sel.p = null; render(); }); qs.append(b); });
     const ans = h('p', 'tv-map-ans'); ans.setAttribute('aria-live', 'polite');
@@ -940,7 +956,7 @@ html, body { margin: 0; background: var(--color-bg); }
     const ob = mkBox(OUTK, oh, (b) => b.append(h('b', '', 'งานที่ Y2 ไม่ได้พูดถึง'))); ob.classList.add('out');
     R.append(h('p', 'tv-map-hd', 'Y1 ที่รับเรื่องของ ' + g.code + ' (' + Rk.length + ' ตัว)'));
     if (!Rk.length) R.append(h('p', 'tv-xs tv-muted', 'ไม่มี Y1'));
-    M.R.forEach((r) => mkBox(r.y, R, (b) => { b.append(add(h('span'), h('b', '', r.y), ' ' + (r.name || ''))); if (!r.kid) b.append(h('span', 'tv-xs tv-muted', 'parent ' + (r.parent || 'ไม่ระบุ'))); }));
+    M.R.forEach((r) => mkBox(r.y, R, (b) => { b.setAttribute('aria-label', r.y + ' ' + (r.name || '')); b.append(add(h('span'), h('b', '', r.y), h('span', 'nm', ' ' + (r.name || '')))); if (!r.kid) b.append(h('span', 'tv-xs tv-muted par', 'parent ' + (r.parent || 'ไม่ระบุ'))); }));
     wrap.append(L, h('div'), R, svg);
     const key = h('p', 'tv-map-key');
     key.innerHTML = '<span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2"/></svg> รับเต็ม</span><span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/></svg> รับบางส่วน</span><span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/></svg> งานที่ Y2 ไม่ได้พูดถึง</span><span>กดกล่องเพื่อดูเฉพาะเส้นของกล่องนั้น · กดซ้ำเพื่อยกเลิก</span>';
